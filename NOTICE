@@ -20,3 +20,15 @@ source-code license. See TRADEMARKS.md.
 Portions of this software incorporate third-party open-source components; their
 respective licenses are listed in the dependency manifests (Cargo.toml /
 Cargo.lock and the per-binding package manifests).
+
+--------------------------------------------------------------------------------
+docbin-reader
+
+docbin-reader is an unofficial fork of OfficeOxide 0.1.17. It is not the official
+OfficeOxide and is not endorsed by or affiliated with the OfficeOxide project.
+
+Changes made in this fork:
+- src/doc/images.rs: the scan for pictures in a legacy .doc file no longer skips
+  ahead after bytes that only look like a picture record; a test was added.
+- python/: the Python package is named docbin_reader instead of office_oxide.
+- pyproject.toml, python/README.md, .github/: packaging and publishing of the fork.

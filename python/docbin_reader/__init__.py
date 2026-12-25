@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""office_oxide — fast Office document processing (DOCX, XLSX, PPTX, DOC, XLS, PPT).
+"""docbin_reader: an unofficial fork of OfficeOxide 0.1.17 with one fix for legacy .doc pictures.
+
+The interface is the one of OfficeOxide 0.1.17; only the package name differs.
 
 Quick start::
 
-    from office_oxide import Document
+    from docbin_reader import Document
 
     with Document.open("report.docx") as doc:
         print(doc.plain_text())
@@ -11,14 +13,14 @@ Quick start::
 
 Editing::
 
-    from office_oxide import EditableDocument
+    from docbin_reader import EditableDocument
 
     with EditableDocument.open("report.docx") as ed:
         ed.replace_text("{{NAME}}", "Alice")
         ed.save("out.docx")
 """
 
-from office_oxide._native import (
+from docbin_reader._native import (
     Document,
     EditableDocument,
     IncompleteDocumentError,

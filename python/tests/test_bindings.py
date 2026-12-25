@@ -3,9 +3,9 @@
 
 import functools
 
-import office_oxide
+import docbin_reader
 import pytest
-from office_oxide import Document, EditableDocument, XlsxWriter
+from docbin_reader import Document, EditableDocument, XlsxWriter
 
 
 def _cells(data: bytes) -> str:
@@ -73,7 +73,7 @@ def test_empty_find_is_rejected():
 
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "a.docx")
-        office_oxide.create_from_markdown(md, "docx", path)
+        docbin_reader.create_from_markdown(md, "docx", path)
         with EditableDocument.open(path) as ed, pytest.raises(ValueError):
             ed.replace_text("", "X")
 
@@ -128,26 +128,26 @@ def test_damage_lists_what_is_wrong_and_a_sound_document_has_none():
 
 def test_strict_options_refuse_an_incomplete_document_with_a_typed_error():
     data = _cut_off_docx()
-    with pytest.raises(office_oxide.IncompleteDocumentError):
+    with pytest.raises(docbin_reader.IncompleteDocumentError):
         Document.from_bytes(
-            data, "docx", options=office_oxide.ParseOptions(strict=True)
+            data, "docx", options=docbin_reader.ParseOptions(strict=True)
         )
-    with pytest.raises(office_oxide.OfficeOxideError):  # it is also the base error
+    with pytest.raises(docbin_reader.OfficeOxideError):  # it is also the base error
         Document.from_bytes(
-            data, "docx", options=office_oxide.ParseOptions(on_incomplete="error")
+            data, "docx", options=docbin_reader.ParseOptions(on_incomplete="error")
         )
     # The default reports instead of raising.
     assert "kept" in Document.from_bytes(data, "docx").plain_text()
 
 
 def test_options_are_set_by_name_and_bad_names_and_values_are_refused():
-    opts = office_oxide.ParseOptions(text_chars=1000, include_hidden_text=True)
+    opts = docbin_reader.ParseOptions(text_chars=1000, include_hidden_text=True)
     opts.set("part_bytes", 1 << 20)
-    assert "text_chars" in office_oxide.ParseOptions.names()
+    assert "text_chars" in docbin_reader.ParseOptions.names()
     with pytest.raises(ValueError):
-        office_oxide.ParseOptions(no_such_limit=1)
+        docbin_reader.ParseOptions(no_such_limit=1)
     with pytest.raises(ValueError):
-        office_oxide.ParseOptions(on_incomplete="sometimes")
+        docbin_reader.ParseOptions(on_incomplete="sometimes")
     with pytest.raises(ValueError):
         opts.set("text_chars", "lots")
 
@@ -159,12 +159,12 @@ def test_a_limit_in_the_options_applies_to_that_document_only():
         w.set_cell(0, i, 0, "x" * 200)
     data = w.to_bytes()
     small = Document.from_bytes(
-        data, "xlsx", options=office_oxide.ParseOptions(text_chars=5000)
+        data, "xlsx", options=docbin_reader.ParseOptions(text_chars=5000)
     )
     plain = Document.from_bytes(data, "xlsx")
     assert len(small.plain_text()) < len(plain.plain_text())
     # The process-wide limit, which new options start from, is untouched.
-    assert office_oxide.ParseOptions().limits()["text_chars"] == 256 * 2**20
+    assert docbin_reader.ParseOptions().limits()["text_chars"] == 256 * 2**20
 
 
 # Every option, as every binding names it.
@@ -176,9 +176,9 @@ OPTION_NAMES = [
 
 
 def test_the_options_name_every_option():
-    assert sorted(office_oxide.ParseOptions.names()) == sorted(OPTION_NAMES)
+    assert sorted(docbin_reader.ParseOptions.names()) == sorted(OPTION_NAMES)
     for name in OPTION_NAMES:
-        office_oxide.ParseOptions().set(name, "report" if name == "on_incomplete" else 1)
+        docbin_reader.ParseOptions().set(name, "report" if name == "on_incomplete" else 1)
 
 
 @functools.lru_cache(maxsize=1)
@@ -304,15 +304,15 @@ def test_a_logging_handler_that_needs_the_gil_does_not_hang_a_parse():
 
 
 def test_options_report_their_limits_and_the_bounds_derived_from_them():
-    opts = office_oxide.ParseOptions(memory_bytes=1000, part_bytes=2**64 - 1)
+    opts = docbin_reader.ParseOptions(memory_bytes=1000, part_bytes=2**64 - 1)
     limits = opts.limits()
     settings = {"include_hidden_text", "include_deleted_text", "on_incomplete", "lazy_pictures"}
-    assert set(limits) == set(office_oxide.ParseOptions.names()) - settings
+    assert set(limits) == set(docbin_reader.ParseOptions.names()) - settings
     assert limits["memory_bytes"] == 1000
     assert limits["part_bytes"] is None
     derived = opts.derived()
     assert derived["write_bytes"] == 500 and derived["image_bytes"] == 500
-    assert office_oxide.ParseOptions(strict=True).limits()["embedded_depth"] == 1
+    assert docbin_reader.ParseOptions(strict=True).limits()["embedded_depth"] == 1
 
 
 def _astral_workbook(rows: int = 1) -> bytes:
@@ -381,7 +381,7 @@ def test_markdown_with_images_can_be_written_and_bad_targets_are_refused(tmp_pat
 
 
 def test_lazy_pictures_change_no_output():
-    from office_oxide import PptxWriter
+    from docbin_reader import PptxWriter
 
     w = PptxWriter()
     w.add_slide()
@@ -392,9 +392,9 @@ def test_lazy_pictures_change_no_output():
     )
     w.add_slide_image(0, png, "png", 0, 0, 100, 100)
     data = w.to_bytes()
-    assert "lazy_pictures" in office_oxide.ParseOptions.names()
+    assert "lazy_pictures" in docbin_reader.ParseOptions.names()
     eager = Document.from_bytes(data, "pptx")
-    lazy = Document.from_bytes(data, "pptx", options=office_oxide.ParseOptions(lazy_pictures=True))
+    lazy = Document.from_bytes(data, "pptx", options=docbin_reader.ParseOptions(lazy_pictures=True))
     assert lazy.to_markdown_with_images() == eager.to_markdown_with_images()
     assert lazy.to_ir_json() == eager.to_ir_json()
     assert lazy.plain_text() == eager.plain_text()
@@ -508,7 +508,7 @@ def _long_xlsx_writer(rows):
 
 
 def _long_pptx_writer(rows):
-    p = office_oxide.PptxWriter()
+    p = docbin_reader.PptxWriter()
     for i in range(rows // 50):
         s = p.add_slide()
         p.set_slide_title(s, f"slide {i}")
