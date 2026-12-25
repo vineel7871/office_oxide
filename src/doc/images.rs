@@ -59,17 +59,17 @@ fn extract_images_within(
             // signature check this heuristic scan needs to reject byte
             // runs that only look like a record header, applied to the
             // decoded image rather than to still-compressed bytes.
+            pos += 1; // unless a picture is found here, these bytes were not a record
             if let Some(mut img) =
                 extract_one_blip(data, rec_type, inst, data_start, data_end, budget, diag)
             {
                 if has_valid_signature(rec_type, &img.data) {
                     img.index = images.len();
                     images.push(img);
+                    // Skip past this BLIP.
+                    pos = data_end;
                 }
             }
-
-            // Skip past this BLIP.
-            pos = data_end;
         } else if let Some((img, len)) = picf_picture_at(data, pos) {
             images.push(DocImage {
                 index: images.len(),
@@ -354,5 +354,17 @@ mod tests {
     #[test]
     fn test_empty_data_stream() {
         assert!(extract_images(&[]).is_empty());
+    }
+
+    /// Bytes that look like a record type but hold no picture are not a record, so the
+    /// "length" after them must not be skipped. These eight are the size a picture is shown
+    /// at in a `PICF` ([MS-DOC] §2.9.192): 6985 x 2544 twips reads as a WMF record of 3.9 GB.
+    #[test]
+    fn test_picture_after_bytes_that_only_look_like_a_record_is_found() {
+        let mut data = vec![0x00, 0x49, 0x1B, 0xF0, 0x09, 0xE8, 0x03, 0xE8];
+        data.extend(make_blip_in_data(0xF01E, 0x6E0, b"\x89PNG\r\n\x1a\nIHDR"));
+        let images = extract_images(&data);
+        assert_eq!(images.len(), 1);
+        assert_eq!(images[0].format, ImageFormat::Png);
     }
 }
